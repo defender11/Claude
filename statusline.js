@@ -21,17 +21,12 @@ process.stdin.on("end", () => {
   const green = "\x1b[32m";
   const yellow = "\x1b[33m";
   const red = "\x1b[31m";
-  const dim = "\x1b[2m";   // приглушённый — для времени сброса и подписки
+  const dim = "\x1b[2m";   // приглушённый — для времени сброса
   const reset = "\x1b[0m";
 
   // Месяцы в родительном падеже: "14 июня", а не "14 июнь".
   const months_ru = ["января", "февраля", "марта", "апреля", "мая", "июня",
-    "июля", "августа", "сентября", "октября", "ноября", "декабря"];
-
-  // ===== ДЕНЬ СПИСАНИЯ ПОДПИСКИ =====
-  // Хардкод вынужденный: Claude Code не передаёт дату подписки скрипту.
-  // Подставь СВОЙ день месяца, когда списывается оплата.
-  const billing_day = 14;
+                     "июля", "августа", "сентября", "октября", "ноября", "декабря"];
 
   // ---- Форматирование времени сброса лимита ----
   // mode = "time" -> "→ 21:40 (4h58m)"  (для 5h: часы + сколько осталось)
@@ -58,27 +53,6 @@ process.stdin.on("end", () => {
     const hours = Math.floor(total_min / 60);
     const mins = total_min % 60;
     return `→ ${clock} (${hours}h${mins}m)`;
-  };
-
-  // ---- Ближайшая дата продления подписки ----
-  // Считает от billing_day и катится от месяца к месяцу.
-  const format_subscription = () => {
-    const now = new Date();
-    let year = now.getFullYear();
-    let month = now.getMonth(); // 0-11
-
-    // Если день списания в этом месяце уже прошёл — берём следующий месяц.
-    if (now.getDate() > billing_day) {
-      month += 1;
-      if (month > 11) { month = 0; year += 1; } // перескок через декабрь
-    }
-
-    // Подстраховка для коротких месяцев: день 31 в апреле -> 30, и т.д.
-    // new Date(year, month+1, 0) даёт последний день месяца.
-    const days_in_month = new Date(year, month + 1, 0).getDate();
-    const day = Math.min(billing_day, days_in_month);
-
-    return `подписка до ${day} ${months_ru[month]}`;
   };
 
   // ---- Сборка одного сегмента лимита (бар + процент + опц. сброс) ----
@@ -120,13 +94,10 @@ process.stdin.on("end", () => {
     build_segment(data.rate_limits?.seven_day, "7d", "date"), // дата словами
   ].filter(Boolean);
 
-  // Подписка — отдельный блок, приглушённым цветом.
-  const sub = `${dim}${format_subscription()}${reset}`;
-
-  // Финальная строка: модель + лимиты (если есть) + подписка.
-  const main = segments.length > 0
+  // Финальная строка: модель + лимиты (если есть).
+  console.log(
+    segments.length > 0
       ? `[${model_name}] ${segments.join(" | ")}`
-      : `[${model_name}]`;
-
-  console.log(`${main} | ${sub}`);
+      : `[${model_name}]`
+  );
 });
